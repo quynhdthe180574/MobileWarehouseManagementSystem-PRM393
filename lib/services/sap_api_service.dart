@@ -317,7 +317,7 @@ class SapApiService {
   Future<List<GoodsMovementModel>> fetchMovementHistory({
     String? matnr,
     String? bwart,
-    int maxResults = 100,
+    int maxResults = 300,
   }) async {
     final filters = <String>[];
     if (matnr != null && matnr.trim().isNotEmpty) {
@@ -328,10 +328,10 @@ class SapApiService {
     }
 
     String path =
-        "${ApiConstants.goodsMovementSet}?\$format=json&\$top=$maxResults&\$orderby=Mblnr desc";
-    if (filters.isNotEmpty) {
-      path += "&\$filter=${filters.join(' and ')}";
-    }
+    "${ApiConstants.goodsMovementSet}?\$format=json&\$top=$maxResults";
+if (filters.isNotEmpty) {
+  path += "&\$filter=${filters.join(' and ')}";
+}
 
     final response = await _dio.get(path);
     if (response.statusCode == 200) {

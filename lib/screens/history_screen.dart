@@ -35,7 +35,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _loadHistory(); // Gọi API ngay khi màn hình khởi tạo
   }
 
   Future<void> _loadHistory() async {
@@ -49,7 +49,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final bwartFilter = _filterBwart == 'ALL' ? null : _filterBwart;
       final data = await _apiService.fetchMovementHistory(
         bwart: bwartFilter,
-        maxResults: 100,
+        maxResults: 300,
       );
       setState(() => _movements = data);
     } catch (e) {
@@ -63,6 +63,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _getBadgeLabel(String bwart) {
     switch (bwart) {
       case '101':
+      case '501':
         return 'GR';
       case '201':
       case '261':
@@ -75,6 +76,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   _MovementStyle _getStyle(String bwart) {
     switch (bwart) {
       case '101':
+      case '501':
         return _MovementStyle(
           color: Colors.green,
           icon: Icons.add_box_outlined,
@@ -145,6 +147,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       items: const [
                         DropdownMenuItem(
                             value: 'ALL', child: Text('Tất cả')),
+                        DropdownMenuItem(
+                            value: '501', child: Text('GR (501)')),
                         DropdownMenuItem(
                             value: '101', child: Text('GR (101)')),
                         DropdownMenuItem(
