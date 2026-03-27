@@ -16,31 +16,70 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
   final _movementTypeController = TextEditingController();
   
   final List<TemplateItem> _items = [];
+  final Map<int, Map<String, TextEditingController>> _controllers = {};
   bool _isLoading = false;
 
-  final List<String> _movementTypes = ['101', '201', '311'];
+  final List<String> _movementTypes = ['101', '201', '261', '311'];
 
   @override
   void dispose() {
     _nameController.dispose();
     _movementTypeController.dispose();
+    
+    // Dispose all item controllers
+    for (final controllers in _controllers.values) {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
+    
     super.dispose();
   }
 
   void _addItem() {
     setState(() {
+      final newIndex = _items.length;
       _items.add(TemplateItem(
         material: '',
         quantity: '',
         plant: '',
         storageLocation: '',
       ));
+      
+      // Create controllers for the new item
+      _controllers[newIndex] = {
+        'material': TextEditingController(),
+        'quantity': TextEditingController(),
+        'plant': TextEditingController(),
+        'storageLocation': TextEditingController(),
+        'storageLocationTo': TextEditingController(),
+      };
     });
   }
 
   void _removeItem(int index) {
     setState(() {
+      // Dispose controllers for removed item
+      if (_controllers.containsKey(index)) {
+        for (final controller in _controllers[index]!.values) {
+          controller.dispose();
+        }
+        _controllers.remove(index);
+      }
+      
       _items.removeAt(index);
+      
+      // Reindex controllers after removal
+      final newControllers = <int, Map<String, TextEditingController>>{};
+      for (int i = 0; i < _items.length; i++) {
+        if (i < index && _controllers.containsKey(i)) {
+          newControllers[i] = _controllers[i]!;
+        } else if (i >= index && _controllers.containsKey(i + 1)) {
+          newControllers[i] = _controllers[i + 1]!;
+        }
+      }
+      _controllers.clear();
+      _controllers.addAll(newControllers);
     });
   }
 
@@ -62,16 +101,36 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
       return;
     }
 
+    // Create items from controllers data
+    final templateItems = <TemplateItem>[];
     for (int i = 0; i < _items.length; i++) {
-      final item = _items[i];
-      if (item.material.isEmpty || 
-          item.quantity.isEmpty || 
-          item.plant.isEmpty || 
-          item.storageLocation.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Please complete all fields for item ${i + 1}')),
-        );
-        return;
+      if (_controllers.containsKey(i)) {
+        final controllers = _controllers[i]!;
+        final material = controllers['material']!.text.trim();
+        final quantity = controllers['quantity']!.text.trim();
+        final plant = controllers['plant']!.text.trim();
+        final storageLocation = controllers['storageLocation']!.text.trim();
+        final storageLocationTo = controllers['storageLocationTo']!.text.trim();
+        
+        // For Stock Transfer (311), storageLocationTo is required
+        if (material.isEmpty || 
+            quantity.isEmpty || 
+            plant.isEmpty || 
+            storageLocation.isEmpty ||
+            (_movementTypeController.text == '311' && storageLocationTo.isEmpty)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Please complete all fields for item ${i + 1}')),
+          );
+          return;
+        }
+        
+        templateItems.add(TemplateItem(
+          material: material,
+          quantity: quantity,
+          plant: plant,
+          storageLocation: storageLocation,
+          storageLocationTo: storageLocationTo.isNotEmpty ? storageLocationTo : null,
+        ));
       }
     }
 
@@ -82,7 +141,7 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
         id: _templateService.generateTemplateId(),
         name: _nameController.text.trim(),
         movementType: _movementTypeController.text,
-        items: _items,
+        items: templateItems,
       );
 
       await _templateService.saveTemplate(template);
@@ -109,7 +168,9 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
       case '101':
         return 'Goods Receipt';
       case '201':
-        return 'Goods Issue';
+        return 'Goods Issue - Cost Center';
+      case '261':
+        return 'Goods Issue - Production';
       case '311':
         return 'Stock Transfer';
       default:
@@ -275,10 +336,22 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
   }
 
   Widget _buildItemCard(int index, TemplateItem item) {
-    final materialController = TextEditingController(text: item.material);
-    final quantityController = TextEditingController(text: item.quantity);
-    final plantController = TextEditingController(text: item.plant);
-    final storageLocationController = TextEditingController(text: item.storageLocation);
+    // Get existing controllers or create new ones if they don't exist
+    if (!_controllers.containsKey(index)) {
+      _controllers[index] = {
+        'material': TextEditingController(text: item.material),
+        'quantity': TextEditingController(text: item.quantity),
+        'plant': TextEditingController(text: item.plant),
+        'storageLocation': TextEditingController(text: item.storageLocation),
+        'storageLocationTo': TextEditingController(text: item.storageLocationTo ?? ''),
+      };
+    }
+    
+    final materialController = _controllers[index]!['material']!;
+    final quantityController = _controllers[index]!['quantity']!;
+    final plantController = _controllers[index]!['plant']!;
+    final storageLocationController = _controllers[index]!['storageLocation']!;
+    final storageLocationToController = _controllers[index]!['storageLocationTo']!;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -350,7 +423,7 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
             TextFormField(
               controller: storageLocationController,
               decoration: const InputDecoration(
-                labelText: 'Storage Location',
+                labelText: 'Storage Location From',
                 hintText: 'Enter storage location',
                 border: OutlineInputBorder(),
               ),
@@ -358,6 +431,21 @@ class _TemplateCreateScreenState extends State<TemplateCreateScreen> {
                 _updateItem(index, item.copyWith(storageLocation: value));
               },
             ),
+            // Show "Storage Location To" field only for Stock Transfer (311)
+            if (_movementTypeController.text == '311') ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: storageLocationToController,
+                decoration: const InputDecoration(
+                  labelText: 'Storage Location To',
+                  hintText: 'Enter destination storage location',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  _updateItem(index, item.copyWith(storageLocationTo: value));
+                },
+              ),
+            ],
           ],
         ),
       ),
@@ -371,12 +459,14 @@ extension TemplateItemCopyWith on TemplateItem {
     String? quantity,
     String? plant,
     String? storageLocation,
+    String? storageLocationTo,
   }) {
     return TemplateItem(
       material: material ?? this.material,
       quantity: quantity ?? this.quantity,
       plant: plant ?? this.plant,
       storageLocation: storageLocation ?? this.storageLocation,
+      storageLocationTo: storageLocationTo ?? this.storageLocationTo,
     );
   }
 }

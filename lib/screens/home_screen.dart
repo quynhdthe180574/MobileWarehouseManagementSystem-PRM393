@@ -6,6 +6,7 @@ import 'history_screen.dart'; // ← thêm
 import 'material_search_screen.dart';
 import 'stock_screen.dart';
 import 'stock_update_screen.dart';
+import 'template_list_screen.dart'; // ← thêm
 import 'transfer_posting_screen.dart'; // ← thêm
 
 class HomeScreen extends StatelessWidget {
@@ -98,6 +99,18 @@ class HomeScreen extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const HistoryScreen()),
+          );
+        },
+      ),
+      _MenuItem(
+        title: "Quản lý Template",
+        subtitle: "Create and manage transaction templates",
+        icon: Icons.description_outlined,
+        color: Colors.purple,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const TemplateListScreen()),
           );
         },
       ),

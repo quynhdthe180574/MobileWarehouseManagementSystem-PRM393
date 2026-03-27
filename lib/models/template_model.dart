@@ -58,7 +58,9 @@ class TemplateModel {
       case '101':
         return 'Goods Receipt';
       case '201':
-        return 'Goods Issue';
+        return 'Goods Issue - Cost Center';
+      case '261':
+        return 'Goods Issue - Production';
       case '311':
         return 'Stock Transfer';
       default:
@@ -72,12 +74,14 @@ class TemplateItem {
   final String quantity;
   final String plant;
   final String storageLocation;
+  final String? storageLocationTo; // For Stock Transfer (311)
 
   TemplateItem({
     required this.material,
     required this.quantity,
     required this.plant,
     required this.storageLocation,
+    this.storageLocationTo,
   });
 
   factory TemplateItem.fromJson(Map<String, dynamic> json) {
@@ -86,6 +90,7 @@ class TemplateItem {
       quantity: json['quantity']?.toString() ?? '',
       plant: json['plant']?.toString() ?? '',
       storageLocation: json['storageLocation']?.toString() ?? '',
+      storageLocationTo: json['storageLocationTo']?.toString(),
     );
   }
 
@@ -95,6 +100,7 @@ class TemplateItem {
       'quantity': quantity,
       'plant': plant,
       'storageLocation': storageLocation,
+      if (storageLocationTo != null) 'storageLocationTo': storageLocationTo,
     };
   }
 }

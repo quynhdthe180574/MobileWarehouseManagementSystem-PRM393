@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
-
+import '../models/template_model.dart';
+import '../services/template_service.dart';
 import '../services/sap_api_service.dart';
+import 'template_list_screen.dart';
 
 class TransferPostingScreen extends StatefulWidget {
-  const TransferPostingScreen({super.key});
+  final TemplateModel? template;
+
+  const TransferPostingScreen({super.key, this.template});
 
   @override
   State<TransferPostingScreen> createState() => _TransferPostingScreenState();
@@ -11,6 +15,7 @@ class TransferPostingScreen extends StatefulWidget {
 
 class _TransferPostingScreenState extends State<TransferPostingScreen> {
   final SapApiService _apiService = SapApiService();
+  final TemplateService _templateService = TemplateService();
 
   final TextEditingController _matnrController = TextEditingController();
   final TextEditingController _werksController = TextEditingController();
@@ -28,6 +33,29 @@ class _TransferPostingScreenState extends State<TransferPostingScreen> {
     _lgortToController.dispose();
     _mengeController.dispose();
     super.dispose();
+  }
+
+  void _initializeFromTemplate() {
+    if (widget.template != null && widget.template!.items.isNotEmpty) {
+      final firstItem = widget.template!.items.first;
+      _matnrController.text = firstItem.material;
+      _mengeController.text = firstItem.quantity;
+      _werksController.text = firstItem.plant;
+      _lgortFromController.text = firstItem.storageLocation;
+      _lgortToController.text = firstItem.storageLocationTo ?? '';
+    }
+  }
+
+  Future<void> _openTemplateList() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TemplateListScreen()),
+    );
+
+    if (result == true && mounted) {
+      // Refresh if template was used
+      setState(() {});
+    }
   }
 
   Future<void> _submitTransfer() async {
@@ -99,8 +127,18 @@ class _TransferPostingScreenState extends State<TransferPostingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _initializeFromTemplate();
     return Scaffold(
-      appBar: AppBar(title: const Text("Chuyển kho (Transfer Posting)")),
+      appBar: AppBar(
+        title: const Text("Chuyển kho (Transfer Posting)"),
+        actions: [
+          IconButton(
+            onPressed: _openTemplateList,
+            icon: const Icon(Icons.description_outlined),
+            tooltip: 'Use Template',
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

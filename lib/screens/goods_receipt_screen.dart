@@ -1,12 +1,16 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import '../models/template_model.dart';
 import '../services/template_service.dart';
 import '../services/offline_queue_service.dart';
 import '../services/sap_api_service.dart';
 import '../services/sync_service.dart';
+import 'template_list_screen.dart';
 
 class GoodsReceiptScreen extends StatefulWidget {
-  const GoodsReceiptScreen({super.key});
+  final TemplateModel? template;
+  
+  const GoodsReceiptScreen({super.key, this.template});
 
   @override
   State<GoodsReceiptScreen> createState() => _GoodsReceiptScreenState();
@@ -16,6 +20,7 @@ class _GoodsReceiptScreenState extends State<GoodsReceiptScreen> {
   final _apiService = SapApiService();
   final _queueService = OfflineQueueService();
   final _syncService = SyncService();
+  final _templateService = TemplateService();
   final _formKey = GlobalKey<FormState>();
 
   final _matnrCtrl = TextEditingController();
@@ -30,6 +35,7 @@ class _GoodsReceiptScreenState extends State<GoodsReceiptScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeFromTemplate();
     _checkNetwork();
     _loadPendingCount();
 
@@ -59,6 +65,28 @@ class _GoodsReceiptScreenState extends State<GoodsReceiptScreen> {
     _lgortCtrl.dispose();
     _mengeCtrl.dispose();
     super.dispose();
+  }
+
+  void _initializeFromTemplate() {
+    if (widget.template != null && widget.template!.items.isNotEmpty) {
+      final firstItem = widget.template!.items.first;
+      _matnrCtrl.text = firstItem.material;
+      _mengeCtrl.text = firstItem.quantity;
+      _werksCtrl.text = firstItem.plant;
+      _lgortCtrl.text = firstItem.storageLocation;
+    }
+  }
+
+  Future<void> _openTemplateList() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TemplateListScreen()),
+    );
+    
+    if (result == true && mounted) {
+      // Refresh if template was used
+      setState(() {});
+    }
   }
 
   Future<void> _checkNetwork() async {
@@ -159,6 +187,12 @@ class _GoodsReceiptScreenState extends State<GoodsReceiptScreen> {
           child: Container(color: Colors.grey.shade200, height: 0.5),
         ),
         actions: [
+          // Use Template button
+          IconButton(
+            onPressed: _openTemplateList,
+            icon: const Icon(Icons.description_outlined),
+            tooltip: 'Use Template',
+          ),
           // Badge số giao dịch offline đang chờ
           if (_pendingCount > 0)
             Padding(
